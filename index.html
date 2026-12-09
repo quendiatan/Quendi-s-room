@@ -479,7 +479,7 @@ document.getElementById('ukc').onclick=async()=>{const c=encode();uko.value=c;do
 function route(){const h=location.hash.slice(1);if(h==='vr'){openViewer().then(()=>{v3.scrollIntoView({block:'center'});m3.textContent='Załóż gogle i kliknij „Wejdź w VR”.'});return}if(h.startsWith('uklad-')){loadCode(h,'Wczytano układ z linku.');return}if(h==='model-3d')openViewer().then(()=>v3.scrollIntoView({block:'center'}));else if(h==='spacer')startPOV()}
 window.addEventListener('hashchange',route);
 async function startPOV(){await openViewer();if(T3){setPOV(true);v3.scrollIntoView({behavior:'smooth',block:'center'})}}
-function step(n){const a=PS.a*Math.PI/180,nx=clamp(Math.round(PS.x+Math.sin(a)*n),12,W-12),ny=clamp(Math.round(PS.y-Math.cos(a)*n),12,D-12),cn=ceilAt(nx,ny);if(LIM&&cn<HEAD&&cn<ceilAt(PS.x,PS.y)){m3.textContent=`Dalej sufit ma ${fmt(cn)} cm, nie wejdziesz wyprostowany. Granicę wyłączysz przyciskiem „Granica sufitu”.`;if(!T3||!T3.pov)ro.textContent='Dalej sufit jest za nisko, żeby iść wyprostowanym.';return}PS.x=nx;PS.y=ny;saveWork();render();if(sel==='person')showInfo();if(T3&&!T3.pov)sched3();else draw3()}
+function step(n){const a=PS.a*Math.PI/180,nx=clamp(Math.round(PS.x+Math.sin(a)*n),12,W-12),ny=clamp(Math.round(PS.y-Math.cos(a)*n),12,D-12),cn=ceilAt(nx,ny);if(LIM&&hitsObs(nx,ny,18)&&!hitsObs(PS.x,PS.y,18)){m3.textContent='Tu stoi mebel albo ściana.';if(!T3||!T3.pov)ro.textContent='Tu stoi mebel albo ściana.';return}if(LIM&&cn<HEAD&&cn<ceilAt(PS.x,PS.y)){m3.textContent=`Dalej sufit ma ${fmt(cn)} cm, nie wejdziesz wyprostowany. Granicę wyłączysz przyciskiem „Granica sufitu”.`;if(!T3||!T3.pov)ro.textContent='Dalej sufit jest za nisko, żeby iść wyprostowanym.';return}PS.x=nx;PS.y=ny;saveWork();render();if(sel==='person')showInfo();if(T3&&!T3.pov)sched3();else draw3()}
 function setPOV(v){T3.pov=v;T3.pit=0;document.getElementById('p3').setAttribute('aria-pressed',v);['f3','b3','l3'].forEach(i=>document.getElementById(i).hidden=!v);document.getElementById('l3').setAttribute('aria-pressed',LIM);document.getElementById('l3').textContent='Granica sufitu: '+(LIM?'wł.':'wył.');T3.wm.opacity=v?.97:.3;T3.wm.depthWrite=v;T3.cm.opacity=v?.97:.22;T3.cm.depthWrite=v;T3.wm.needsUpdate=T3.cm.needsUpdate=true;T3.bm.color.set(v?'#f1f0ec':'#9aa3ad');T3.bm.opacity=v?1:.4;T3.bm.transparent=!v;T3.bm.depthWrite=v;T3.bm.needsUpdate=true;if(v)T3.ce.forEach(m=>m.visible=true);T3.C.fov=v?72:45;T3.C.updateProjectionMatrix();if(!v)m3.textContent='';build3();draw3()}
 const MC={gn:'#c4362c',wl:'#6550c8',dm:'#23845a',wo:'#1f6fc4',pl:'#a85b14',we:'#56616e',sw:'#e0b400'};
 const TXC={};const rnd=s=>()=>(s=(s*16807)%2147483647)/2147483647;
@@ -617,7 +617,7 @@ function build3(){const g=T3.dyn;[...g.children].forEach(c=>{g.remove(c);c.trave
   if(b.k==='hook'){bx(g,b.x,b.y,b.w,b.d,15,150,pM);return}
   if(b.k==='cur'){const h=topAt(b.x,b.x+b.w)-6;if(L)bx(g,b.x,b.y+b.d/2-1,b.w,2,h,2,matT(TX('curtain',b.w,h)),1,1);else bx(g,b.x+b.w/2-1,b.y,2,b.d,h,2,matT(TX('curtain',b.d,h)),1,1)}})}
 /* VR */
-const vr={on:false,mode:'room',loco:'smooth',held:null,prevBtn:{},snapReady:true,mini:null,env:null,flash:'',flashT:0};
+const vr={on:false,mode:'room',held:null,aim:null,dash:null,eyeT:0,prevBtn:{},snapReady:true,mini:null,env:null,flash:'',flashT:0};
 const vrb=document.getElementById('vr3');
 function opaque(v){const t=T3;t.wm.opacity=v?.97:.3;t.wm.depthWrite=v;t.cm.opacity=v?.97:.22;t.cm.depthWrite=v;t.bm.color.set(v?'#f1f0ec':'#9aa3ad');t.bm.opacity=v?1:.4;t.bm.transparent=!v;t.bm.depthWrite=v;[t.wm,t.cm,t.bm].forEach(m=>m.needsUpdate=true);if(v)t.ce.forEach(m=>m.visible=true)}
 vrb.onclick=async()=>{if(!T3)return;if(!navigator.xr){m3.textContent='Ta przeglądarka nie obsługuje VR. Otwórz tę stronę w przeglądarce gogli (Meta Quest Browser albo przeglądarka Pico).';return}
@@ -626,13 +626,17 @@ vrb.onclick=async()=>{if(!T3)return;if(!navigator.xr){m3.textContent='Ta przegl�
  try{const ses=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});await startVR(ses)}catch(e){m3.textContent='Nie udało się wejść w VR ('+String(e&&e.name||'błąd')+'). Prawdopodobnie blokuje to ramka strony. Daj znać, przygotuję wersję na zwykły link.'}};
 const headPos=()=>{const v=new THREE.Vector3();T3.C.getWorldPosition(v);return v};
 const insideA=(x,y)=>x>8&&x<W-8&&y>8&&y<D-8;
-const canStand=(x,y,h)=>insideA(x,y)&&(!LIM||ceilAt(x,y)>=h+3);
+function obstacles(){const r=FIX.map(z=>({x:z.x,y:z.y,w:z.w,d:z.d})),sg=[];F.forEach(f=>{if(f.off)return;const[ew,ed]=dims(f);r.push({x:f.x,y:f.y,w:ew,d:ed})});
+ IT.forEach(b=>{if(b.k==='lam')sg.push([b.x1,b.y1,b.x2,b.y2]);else if(b.k==='pl'||b.k==='ks')r.push({x:b.x,y:b.y,w:b.w,d:b.d});else if(b.k==='tree'){const t=treeData(b);r.push({x:t.cx-13,y:t.cy-13,w:26,d:26});t.br.forEach(q=>r.push(q))}});return{r,sg}}
+function hitsObs(x,y,rad){const o=obstacles();for(const q of o.r){const cx=clamp(x,q.x,q.x+q.w),cy=clamp(y,q.y,q.y+q.d);if(Math.hypot(x-cx,y-cy)<rad)return true}
+ for(const g of o.sg){const dx=g[2]-g[0],dy=g[3]-g[1],L2=dx*dx+dy*dy||1,t=clamp(((x-g[0])*dx+(y-g[1])*dy)/L2,0,1);if(Math.hypot(x-g[0]-dx*t,y-g[1]-dy*t)<rad+2)return true}return false}
+const canStand=(x,y,h)=>insideA(x,y)&&!hitsObs(x,y,18)&&(!LIM||ceilAt(x,y)>=h+3);
 function vrMove(dx,dz){T3.rig.position.x+=dx;T3.rig.position.z+=dz}
 function snapTurn(a){const r=T3.rig,hp=headPos();r.position.sub(hp);r.position.applyAxisAngle(new THREE.Vector3(0,1,0),a);r.position.add(hp);r.rotation.y+=a}
 function flashMsg(t){vr.flash=t;vr.flashT=performance.now()+2500;drawPanel()}
 function drawPanel(){if(!vr.pctx)return;const x=vr.pctx,w=512,h=320;x.fillStyle='rgba(20,24,30,.88)';x.fillRect(0,0,w,h);x.fillStyle='#fff';x.font='600 30px sans-serif';
  x.fillText('Tryb: '+(vr.mode==='room'?'pokój':'makieta'),24,46);x.font='24px sans-serif';x.fillStyle='#d6dbe2';
- const L=vr.mode==='room'?['Chodzenie: '+(vr.loco==='smooth'?'płynne':'teleport'),'A / X: pokój ↔ makieta','B / Y: płynne ↔ teleport',vr.loco==='smooth'?'Lewa gałka: ruch, prawa: obrót':'Spust: teleport, prawa gałka: obrót','Granica sufitu: '+(LIM?'wł.':'wył.')]:['A / X: wróć do pokoju','Spust: chwyć mebel i przesuń','Grip: obróć wskazany mebel','Zmiany widać od razu na stronie'];
+ const L=vr.mode==='room'?['Lewa gałka: spokojny chód','Prawa gałka: obrót o 30°','Spust: celuj łukiem, puść = skok','A / X: makieta    B / Y: granica sufitu','Granica sufitu: '+(LIM?'wł.':'wył.')+'   Oczy: '+(vr.eye||'?')+' cm']:['A / X: wróć do pokoju','Spust: chwyć mebel i przesuń','Grip: obróć wskazany mebel','Zmiany widać od razu na stronie'];
  L.forEach((t,i)=>x.fillText(t,24,92+i*38));if(vr.flash&&performance.now()<vr.flashT){x.fillStyle='#ffb3a8';x.fillText(vr.flash,24,300)}vr.ptex.needsUpdate=true}
 function initVR(){const st=T3,SC=st.S;
  const env=new THREE.Group();env.add(new THREE.GridHelper(20,40,0x8a8a8a,0x4a4a4a));
@@ -641,6 +645,8 @@ function initVR(){const st=T3,SC=st.S;
  env.visible=false;SC.add(env);vr.env=env;
  const fade=new THREE.Mesh(new THREE.SphereGeometry(.25,16,12),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0,side:THREE.BackSide,depthTest:false}));fade.renderOrder=999;st.C.add(fade);vr.fade=fade;
  vr.ray=new THREE.Raycaster();vr.tm=new THREE.Matrix4();
+ vr.arcG=new THREE.BufferGeometry();vr.arcG.setAttribute('position',new THREE.BufferAttribute(new Float32Array(80*3),3));vr.arcM=new THREE.LineBasicMaterial({color:0x4fd1ff});vr.arc=new THREE.Line(vr.arcG,vr.arcM);vr.arc.frustumCulled=false;vr.arc.visible=false;SC.add(vr.arc);
+ vr.mark=new THREE.Mesh(new THREE.RingGeometry(.14,.2,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x4fd1ff,transparent:true,opacity:.85}));vr.mark.visible=false;SC.add(vr.mark);
  vr.ctrls=[0,1].map(i=>{const c=st.R.xr.getController(i),ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffffff}));ln.scale.z=4;c.add(ln);st.rig.add(c);
   c.addEventListener('selectstart',()=>vrSel(c,true));c.addEventListener('selectend',()=>vrSel(c,false));c.addEventListener('squeezestart',()=>vrSqueeze(c));return c});
  const cvs=document.createElement('canvas');cvs.width=512;cvs.height=320;vr.pctx=cvs.getContext('2d');vr.ptex=new THREE.CanvasTexture(cvs);
@@ -652,7 +658,7 @@ function endVR(){const st=T3;const hp=headPos(),dir=new THREE.Vector3();st.C.get
  if(insideA(hp.x*100,hp.z*100)){PS.x=Math.round(hp.x*100);PS.y=Math.round(hp.z*100);PS.a=Math.round(((Math.atan2(dir.x,-dir.z)*180/Math.PI)+360)%360);saveWork()}
  st.rig.position.set(0,0,0);st.rig.rotation.set(0,0,0);vr.held=null;if(vr.mini){st.S.remove(vr.mini);vr.mini=null}vr.env.visible=false;st.W.visible=true;vr.mode='room';opaque(st.pov);build3();render();
  const w=v3.clientWidth,h=v3.clientHeight;st.R.setSize(w,h,false);st.C.aspect=w/h;st.C.fov=st.pov?72:45;st.C.updateProjectionMatrix();draw3();m3.textContent='Wyszedłeś z VR. Miejsce, w którym stałeś, jest zaznaczone na planie postacią.'}
-function setMode(m){const st=T3;vr.mode=m;vr.held=null;st.W.visible=m==='room';vr.env.visible=m==='model';build3();if(m==='model')makeMini(true);else if(vr.mini){st.S.remove(vr.mini);vr.mini=null}drawPanel()}
+function setMode(m){const st=T3;vr.mode=m;vr.held=null;vr.aim=null;vr.dash=null;if(vr.arc)vr.arc.visible=vr.mark.visible=false;st.W.visible=m==='room';vr.env.visible=m==='model';build3();if(m==='model')makeMini(true);else if(vr.mini){st.S.remove(vr.mini);vr.mini=null}drawPanel()}
 function makeMini(place){const st=T3,sc=.1,old=vr.mini;
  if(place||!old){const hp=headPos(),dir=new THREE.Vector3();st.C.getWorldDirection(dir);dir.y=0;if(dir.lengthSq()<1e-4)dir.set(0,0,-1);dir.normalize();const c=hp.clone().addScaledVector(dir,.75);vr.env.position.set(c.x,0,c.z);vr.env.rotation.y=Math.atan2(-dir.x,-dir.z)}
  const m=st.W.clone();m.visible=true;m.traverse(o=>{if(o.userData.shell)o.visible=false});m.scale.setScalar(sc);m.rotation.y=vr.env.rotation.y;
@@ -664,7 +670,10 @@ function miniPoint(c){const t=new THREE.Vector3();if(!cray(c).ray.intersectPlane
 function miniHit(c){const h=cray(c).intersectObject(vr.mini,true).find(h=>h.object.visible&&fidOf(h.object));return h?fidOf(h.object):null}
 function vrSel(c,down){if(!vr.on)return;
  if(vr.mode==='model'&&vr.mini){if(down){const id=miniHit(c),pp=id&&miniPoint(c);if(!pp)return;let grp=null;vr.mini.traverse(o=>{if(!grp&&o.userData.fid===id)grp=o});vr.held={c,id,grp,start:pp,last:pp}}else if(vr.held&&vr.held.c===c){commitHeld();vr.held=null}return}
- if(vr.mode==='room'&&vr.loco==='teleport'&&!down){const t=new THREE.Vector3();if(!cray(c).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),t))return;const hp=headPos();if(!canStand(t.x*100,t.z*100,hp.y*100)){flashMsg(insideA(t.x*100,t.z*100)?'Tam sufit jest za nisko.':'Tam już nie ma mieszkania.');return}vrMove(t.x-hp.x,t.z-hp.z)}}
+ if(vr.mode==='room'){if(down){vr.aim=c}else if(vr.aim===c){const a=arcCompute(c);vr.aim=null;vr.arc.visible=vr.mark.visible=false;if(a.ok){const hp=headPos();vr.dash={from:T3.rig.position.clone(),to:T3.rig.position.clone().add(new THREE.Vector3(a.hit.x-hp.x,0,a.hit.z-hp.z)),t:0}}else if(a.hit)flashMsg(a.why)}}}
+function arcCompute(c){const o=new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);vr.tm.identity().extractRotation(c.matrixWorld);const v=new THREE.Vector3(0,0,-1).applyMatrix4(vr.tm).multiplyScalar(5),pts=[o.clone()];let p=o.clone(),hit=null;
+ for(let i=0;i<78;i++){const np=p.clone().addScaledVector(v,.03);v.y-=9.8*.03;if(np.y<=0){const t=p.y/(p.y-np.y);hit=p.clone().lerp(np,t);hit.y=0;pts.push(hit);break}pts.push(np);p=np}
+ let ok=false,why='';if(hit){const x=hit.x*100,y=hit.z*100,h=headPos().y*100;if(!insideA(x,y))why='Tam już nie ma mieszkania.';else if(hitsObs(x,y,18))why='Tam stoi mebel albo ściana.';else if(LIM&&ceilAt(x,y)<h+3)why='Tam sufit jest za nisko.';else ok=true}return{pts,hit,ok,why}}
 function commitHeld(){const h=vr.held,dx=Math.round(h.last[0]-h.start[0]),dy=Math.round(h.last[1]-h.start[1]);if(!dx&&!dy)return;
  if(h.id.startsWith('i:')){const b=IT.find(x=>'i:'+x.u===h.id);if(b){if(b.k==='lam')moveLine(b,dx,dy);else{b.x+=dx;b.y+=dy;fitIn(b)}}}
  else{const f=F.find(x=>x.id===h.id);if(f){const[ew,ed]=dims(f);f.x=clamp(f.x+dx,0,W-ew);f.y=clamp(f.y+dy,0,D-ed)}}
@@ -672,13 +681,17 @@ function commitHeld(){const h=vr.held,dx=Math.round(h.last[0]-h.start[0]),dy=Mat
 function vrSqueeze(c){if(!vr.on||vr.mode!=='model'||!vr.mini)return;const id=miniHit(c);if(!id)return;if(id.startsWith('i:')){const b=IT.find(x=>'i:'+x.u===id);if(b)rotI(b)}else{const f=F.find(x=>x.id===id);if(f)rotF(f)}saveWork();render();showInfo();build3();makeMini(false)}
 function vrFrame(dt){const st=T3,ses=st.R.xr.getSession();if(!ses)return;const hp=headPos();
  for(const src of ses.inputSources){const gp=src.gamepad;if(!gp)continue;const k=src.handedness,b4=!!(gp.buttons[4]&&gp.buttons[4].pressed),b5=!!(gp.buttons[5]&&gp.buttons[5].pressed);
-  if(b4&&!vr.prevBtn[k+4])setMode(vr.mode==='room'?'model':'room');if(b5&&!vr.prevBtn[k+5]&&vr.mode==='room'){vr.loco=vr.loco==='smooth'?'teleport':'smooth';drawPanel()}vr.prevBtn[k+4]=b4;vr.prevBtn[k+5]=b5;
+  if(b4&&!vr.prevBtn[k+4])setMode(vr.mode==='room'?'model':'room');if(b5&&!vr.prevBtn[k+5]&&vr.mode==='room'){setLim(!LIM);drawPanel()}vr.prevBtn[k+4]=b4;vr.prevBtn[k+5]=b5;
   if(vr.mode!=='room')continue;const ax=gp.axes.length>=4?[gp.axes[2],gp.axes[3]]:[gp.axes[0]||0,gp.axes[1]||0];
-  if(k==='left'&&vr.loco==='smooth'){const mx=Math.abs(ax[0])>.15?ax[0]:0,my=Math.abs(ax[1])>.15?ax[1]:0;if(mx||my){const f=new THREE.Vector3();st.C.getWorldDirection(f);f.y=0;if(f.lengthSq()<1e-4)continue;f.normalize();const r=new THREE.Vector3(-f.z,0,f.x),v=f.multiplyScalar(-my).add(r.multiplyScalar(mx)).multiplyScalar(1.3*dt),nx=(hp.x+v.x)*100,nz=(hp.z+v.z)*100;
-   if(canStand(nx,nz,hp.y*100)||(insideA(nx,nz)&&ceilAt(nx,nz)>=ceilAt(hp.x*100,hp.z*100)))vrMove(v.x,v.z);else if(performance.now()>vr.flashT)flashMsg('Dalej sufit jest za nisko. Kucnij.')}}
+  if(k==='left'&&!vr.dash){const mx=Math.abs(ax[0])>.15?ax[0]:0,my=Math.abs(ax[1])>.15?ax[1]:0;if(mx||my){const f=new THREE.Vector3();st.C.getWorldDirection(f);f.y=0;if(f.lengthSq()<1e-4)continue;f.normalize();const r=new THREE.Vector3(-f.z,0,f.x),v=f.multiplyScalar(-my).add(r.multiplyScalar(mx)),sp=Math.min(1,v.length());v.normalize().multiplyScalar(.75*sp*sp*dt);
+   const cx=hp.x*100,cy=hp.z*100,h=hp.y*100,okp=(x,y)=>insideA(x,y)&&!hitsObs(x,y,18)&&(!LIM||ceilAt(x,y)>=h+3||ceilAt(x,y)>=ceilAt(cx,cy));
+   if(okp(cx+v.x*100,cy+v.z*100))vrMove(v.x,v.z);else if(okp(cx+v.x*100,cy))vrMove(v.x,0);else if(okp(cx,cy+v.z*100))vrMove(0,v.z);else if(performance.now()>vr.flashT)flashMsg(LIM&&ceilAt(cx+v.x*100,cy+v.z*100)<h+3?'Dalej sufit jest za nisko. Kucnij.':'Tu stoi mebel albo ściana.')}}
   if(k==='right'){if(Math.abs(ax[0])>.7&&vr.snapReady){snapTurn(ax[0]>0?-Math.PI/6:Math.PI/6);vr.snapReady=false}else if(Math.abs(ax[0])<.3)vr.snapReady=true}}
+ if(vr.mode==='room'&&vr.aim){const a=arcCompute(vr.aim),pa=vr.arcG.attributes.position;a.pts.forEach((q,i)=>pa.setXYZ(i,q.x,q.y,q.z));pa.needsUpdate=true;vr.arcG.setDrawRange(0,a.pts.length);const col=a.ok?0x4fd1ff:0xff6b5a;vr.arcM.color.setHex(col);vr.arc.visible=true;vr.mark.visible=!!a.hit;if(a.hit){vr.mark.position.set(a.hit.x,.01,a.hit.z);vr.mark.material.color.setHex(col)}}else if(vr.arc){vr.arc.visible=vr.mark.visible=false}
+ if(vr.dash){vr.dash.t=Math.min(1,vr.dash.t+dt/.22);const e=1-Math.pow(1-vr.dash.t,3);st.rig.position.lerpVectors(vr.dash.from,vr.dash.to,e);if(vr.dash.t>=1)vr.dash=null}
+ if(performance.now()>vr.eyeT){vr.eyeT=performance.now()+700;const e=Math.round(hp.y*100);if(e!==vr.eye){vr.eye=e;drawPanel()}}
  if(vr.held&&vr.mini){const pp=miniPoint(vr.held.c);if(pp&&vr.held.grp){vr.held.grp.position.x+=(pp[0]-vr.held.last[0])/100;vr.held.grp.position.z+=(pp[1]-vr.held.last[1])/100;vr.held.last=pp}}
- const c=ceilAt(hp.x*100,hp.z*100),bad=vr.mode==='room'&&(!insideA(hp.x*100,hp.z*100)||hp.y*100>c-2);vr.fade.material.opacity+=((bad?.92:0)-vr.fade.material.opacity)*.3;
+ const c=ceilAt(hp.x*100,hp.z*100),bad=vr.mode==='room'&&(!insideA(hp.x*100,hp.z*100)||hp.y*100>c-2||hitsObs(hp.x*100,hp.z*100,4));vr.fade.material.opacity+=((bad?.92:0)-vr.fade.material.opacity)*.3;
  if(vr.flash&&performance.now()>vr.flashT){vr.flash='';drawPanel()}}
 
 function draw3(){if(!T3)return;const{C,R,S,th,ph,r,tg}=T3;if(T3.pov){const a=PS.a*Math.PI/180,eh=Math.min(1.63,ceilAt(PS.x,PS.y)/100-.06),pt=T3.pit||0,c=ceilAt(PS.x,PS.y);C.position.set(PS.x/100,eh,PS.y/100);C.lookAt(PS.x/100+Math.sin(a)*Math.cos(pt),eh+Math.sin(pt),PS.y/100-Math.cos(a)*Math.cos(pt));m3.textContent=`Widok z oczu (${Math.round(eh*100)} cm). Sufit tutaj: ${fmt(c)} cm.`+(c<175?' Tu się nie wyprostujesz.':'')+' Strzałki: góra i dół idziesz, lewo i prawo się obracasz. Możesz też przeciągać, żeby się rozejrzeć.';R.render(S,C);return}
